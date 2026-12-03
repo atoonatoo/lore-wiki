@@ -1,0 +1,143 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { formatSeoul } from "@/lib/format";
+import { FRONT_PAGE, apiDocPath, wikiPath } from "@/lib/title";
+
+type EditorProps = {
+  title: string;
+  initialContent: string;
+  exists: boolean;
+  updatedAt: string | null;
+};
+
+export function Editor({ title, initialContent, exists, updatedAt }: EditorProps) {
+  const router = useRouter();
+  const [content, setContent] = useState(initialContent);
+  const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      setPending(null);
+    };
+  }, []);
+
+  const save = useCallback(async () => {
+    setPending("save");
+    setError(null);
+    try {
+      const response = await fetch(apiDocPath(title), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "저장에 실패했습니다.");
+        setPending(null);
+        return;
+      }
+      flushSync(() => setPending(null));
+      router.push(wikiPath(title));
+      router.refresh();
+    } catch {
+      setError("저장에 실패했습니다.");
+      setPending(null);
+    }
+  }, [content, router, title]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void save();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [save]);
+
+  async function remove() {
+    if (!window.confirm(`"${title}" 문서를 삭제할까요?`)) return;
+    setPending("delete");
+    setError(null);
+    try {
+      const response = await fetch(apiDocPath(title), { method: "DELETE" });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "삭제에 실패했습니다.");
+        setPending(null);
+        return;
+      }
+      flushSync(() => setPending(null));
+      router.push(wikiPath(FRONT_PAGE));
+      router.refresh();
+    } catch {
+      setError("삭제에 실패했습니다.");
+      setPending(null);
+    }
+  }
+
+  return (
+    <section className="rounded-lg border border-line bg-surface px-5 py-6 sm:px-8">
+      <div className="border-b-2 border-accent pb-3">
+        <p className="text-sm font-medium text-accent">{exists ? "문서 편집" : "새 문서 작성"}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-1 text-sm text-muted">
+          content/{title}.md
+          {updatedAt ? ` · 최근 수정 ${formatSeoul(updatedAt)}` : ""}
+        </p>
+      </div>
+
+      <label htmlFor="wiki-editor" className="mt-5 block text-sm font-medium">
+        마크다운 본문
+      </label>
+      <textarea
+        id="wiki-editor"
+        value={content}
+        onChange={(event) => setContent(event.target.value)}
+        spellCheck={false}
+        placeholder={"# 제목\n\n본문을 마크다운으로 작성합니다.\n[[다른 문서]]"}
+        className="mt-2 min-h-[52vh] w-full resize-y rounded-md border border-line bg-canvas px-3 py-3 font-mono text-sm leading-6 text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+      />
+
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={pending !== null}
+          className="inline-flex h-10 items-center rounded-md bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-60"
+        >
+          {pending === "save" ? "저장 중…" : "저장"}
+        </button>
+        <Link
+          href={wikiPath(title)}
+          className="inline-flex h-10 items-center rounded-md border border-line px-4 text-sm font-medium hover:border-accent"
+        >
+          취소
+        </Link>
+        {exists ? (
+          <button
+            type="button"
+            onClick={() => void remove()}
+            disabled={pending !== null}
+            className="inline-flex h-10 items-center rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-60"
+          >
+            {pending === "delete" ? "삭제 중…" : "삭제"}
+          </button>
+        ) : null}
+        <span className="ml-auto text-xs text-muted">Ctrl+S 또는 ⌘S로 저장</span>
+      </div>
+    </section>
+  );
+}

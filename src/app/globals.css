@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --ink: #1a1c1e;
+  --muted: #5c6370;
+  --line: #e1e4e8;
+  --accent: #00a495;
+  --accent-strong: #00897c;
+  --link: #00786e;
+  --header: #ffffff;
+  --codebg: #f3f5f7;
+  --danger: #c2413b;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #1c1d1f;
+  --surface: #26272b;
+  --ink: #e8eaed;
+  --muted: #a4aab3;
+  --line: #3a3d42;
+  --accent: #00a495;
+  --accent-strong: #1bb8a8;
+  --link: #5ad8cc;
+  --header: #16171a;
+  --codebg: #1a1b1e;
+  --danger: #f0a8a4;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-link: var(--link);
+  --color-header: var(--header);
+  --color-codebg: var(--codebg);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-geist-sans), "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
+    sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.wiki-prose {
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.wiki-prose :where(h2, h3) {
+  scroll-margin-top: 5rem;
+}
+
+.wiki-prose :where(pre) {
+  border: 1px solid var(--line);
+  background: var(--codebg);
+  color: var(--ink);
+}
+
+.wiki-prose :where(pre code) {
+  color: inherit;
+  background: transparent;
+  font-weight: 500;
+}
+
+.wiki-prose :where(code)::before,
+.wiki-prose :where(code)::after {
+  content: none;
+}
+
+.wiki-prose :where(:not(pre) > code) {
+  border-radius: 0.25rem;
+  background: var(--codebg);
+  padding: 0.1em 0.35em;
+  font-weight: 500;
+}
