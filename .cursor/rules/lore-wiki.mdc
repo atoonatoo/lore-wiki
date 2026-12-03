@@ -1,0 +1,44 @@
+---
+description: 로어위키의 문서 저장, 한글 URL, UI, 기존 기능 유지
+alwaysApply: true
+---
+
+# 로어위키
+
+Next.js App Router, TypeScript, Tailwind CSS 개인용 로컬 나무위키다. 외부 DB를 추가하지 않는다.
+
+## 문서 저장
+
+문서는 프로젝트 루트 `content/[문서제목].md`만 쓴다. 읽기·쓰기·삭제는 Node.js `fs`로 `src/lib/wiki.ts`를 통한다.
+
+```ts
+// ❌ BAD
+await db.insert({ title, body });
+
+// ✅ GOOD
+await writeDocument(title, content); // content/제목.md
+```
+
+## 한글 제목
+
+모든 라우트, API, 링크에서 `src/lib/title.ts`를 쓴다. `normalizeTitle`은 `decodeURIComponent`로 한 번 디코딩된 값과 이중 인코딩을 처리하고, `wikiPath` / `editPath` / `apiDocPath`는 `encodeURIComponent`로 주소를 만든다.
+
+```ts
+// ❌ BAD
+<Link href={`/w/${title}`} />
+const name = params.title;
+
+// ✅ GOOD
+<Link href={wikiPath(title)} />
+const title = normalizeTitle(rawTitle);
+```
+
+`../`, 슬래시, NUL이 들어간 제목은 저장하지 않는다.
+
+## UI
+
+문서 본문은 읽기 쉬운 위키 타이포그래피를 유지한다. 라이트 모드와 다크 모드를 둘 다 동작하게 둔다. 시그니처 색은 `#00A495`, 다크 배경은 `#1C1D1F`다. 헤더(검색, 랜덤 문서, 테마)와 최근 변경 사이드바를 빼지 않는다.
+
+## 수정 시
+
+동작 중인 문서 보기·편집·삭제, 검색, 랜덤, 테마 전환을 요청 없이 제거하지 않는다.
