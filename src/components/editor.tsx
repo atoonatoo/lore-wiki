@@ -134,7 +134,6 @@ export function Editor({
         <input
           id="wiki-title"
           value={title}
-          placeholder="문서 제목"
           autoFocus={initialTitle.length === 0}
           autoComplete="off"
           aria-invalid={shownTitleError ? true : undefined}
@@ -143,31 +142,25 @@ export function Editor({
             setTitle(event.target.value);
             setTitleError(null);
           }}
-          className="mt-2 h-11 w-full rounded-md border border-line bg-canvas px-3 text-lg font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
+          className="mt-2 h-11 w-full rounded-md border border-line bg-canvas px-3 text-lg font-semibold text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
         />
         {shownTitleError ? (
           <p id="wiki-title-error" role="alert" className="mt-2 text-sm text-danger">
             {shownTitleError}
           </p>
         ) : null}
-        <p className="mt-2 text-sm text-muted">
-          content/{trimmedTitle || "…"}.md
-          {originalTitle && trimmedTitle === originalTitle && updatedAt
-            ? ` · 최근 수정 ${formatSeoul(updatedAt)}`
-            : ""}
-        </p>
+        {originalTitle && trimmedTitle === originalTitle && updatedAt ? (
+          <p className="mt-2 text-sm text-muted">최근 수정 {formatSeoul(updatedAt)}</p>
+        ) : null}
       </div>
 
-      <label htmlFor="wiki-editor" className="mt-5 block text-sm font-medium">
-        마크다운 본문
-      </label>
       <textarea
         id="wiki-editor"
         value={content}
         onChange={(event) => setContent(event.target.value)}
         spellCheck={false}
-        placeholder={"# 제목\n\n본문을 마크다운으로 작성합니다.\n[[다른 문서]]"}
-        className="mt-2 min-h-[52vh] w-full resize-y rounded-md border border-line bg-canvas px-3 py-3 font-mono text-sm leading-6 text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+        aria-label="본문"
+        className="mt-5 min-h-[52vh] w-full resize-y rounded-md border border-line bg-canvas px-3 py-3 font-mono text-sm leading-6 text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
       />
 
       {error ? (
