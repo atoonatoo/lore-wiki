@@ -1,5 +1,5 @@
 import { NO_STORE, wikiErrorResponse } from "@/lib/http";
-import { deleteDocument, readDocument, writeDocument } from "@/lib/wiki";
+import { deleteDocument, readDocument, saveDocument } from "@/lib/wiki";
 
 type Context = { params: Promise<{ title: string }> };
 
@@ -19,11 +19,20 @@ export async function GET(_request: Request, context: Context) {
 export async function PUT(request: Request, context: Context) {
   try {
     const { title } = await context.params;
-    const body = (await request.json().catch(() => null)) as { content?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as {
+      content?: unknown;
+      nextTitle?: unknown;
+    } | null;
     if (!body || typeof body.content !== "string") {
       return Response.json({ error: "본문을 확인해 주세요." }, { status: 400, headers: NO_STORE });
     }
-    const saved = await writeDocument(title, body.content);
+    const nextTitle = typeof body.nextTitle === "string" ? body.nextTitle : title;
+    const saved = await saveDocument({
+      currentTitle: title,
+      nextTitle,
+      content: body.content,
+      create: false,
+    });
     return Response.json(saved, { headers: NO_STORE });
   } catch (error) {
     return wikiErrorResponse(error);

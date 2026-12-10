@@ -42,3 +42,4 @@ next-env.d.ts
 
 # wiki writes
 content/**/*.tmp
+content/.trash/

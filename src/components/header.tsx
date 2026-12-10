@@ -15,6 +15,12 @@ export function Header() {
           로어위키
         </Link>
         <div className="ml-auto flex items-center gap-2 sm:order-3">
+          <Link
+            href="/edit"
+            className="inline-flex h-10 items-center rounded-md border border-line bg-surface px-3 text-sm font-medium hover:border-accent hover:text-accent"
+          >
+            새 문서
+          </Link>
           <RandomButton />
           <ThemeToggle />
         </div>

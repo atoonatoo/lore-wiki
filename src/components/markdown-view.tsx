@@ -3,7 +3,7 @@ import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { preprocessWikiLinks, slugify } from "@/lib/markdown";
-import { editPath, wikiPath } from "@/lib/title";
+import { normalizeWikiHref } from "@/lib/title";
 
 function plainText(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
@@ -14,18 +14,6 @@ function plainText(node: ReactNode): string {
     return plainText(props?.children);
   }
   return "";
-}
-
-function normalizeAppHref(href: string): string {
-  const hashIndex = href.indexOf("#");
-  const path = hashIndex === -1 ? href : href.slice(0, hashIndex);
-  const hash = hashIndex === -1 ? "" : href.slice(hashIndex);
-  const prefix = path.startsWith("/edit/") ? "/edit/" : path.startsWith("/w/") ? "/w/" : "";
-  if (!prefix) return href;
-  const rawTitle = path.slice(prefix.length);
-  if (!rawTitle) return href;
-  const encoded = prefix === "/edit/" ? editPath(rawTitle) : wikiPath(rawTitle);
-  return `${encoded}${hash}`;
 }
 
 function heading(level: 1 | 2 | 3 | 4): Components["h1"] {
@@ -44,7 +32,7 @@ const components: Components = {
   h4: heading(4),
   a: ({ href, children }) => {
     if (!href) return <span>{children}</span>;
-    const normalized = normalizeAppHref(href);
+    const normalized = normalizeWikiHref(href);
     if (normalized.startsWith("/")) {
       return (
         <Link href={normalized} className="text-link hover:underline">

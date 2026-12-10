@@ -5,20 +5,37 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { formatSeoul } from "@/lib/format";
-import { FRONT_PAGE, apiDocPath, wikiPath } from "@/lib/title";
+import { FRONT_PAGE, apiDocPath, titleIssue, wikiPath } from "@/lib/title";
 
 type EditorProps = {
-  title: string;
+  initialTitle: string;
+  originalTitle: string | null;
   initialContent: string;
   exists: boolean;
   updatedAt: string | null;
 };
 
-export function Editor({ title, initialContent, exists, updatedAt }: EditorProps) {
+const TITLE_FIELD_ERRORS = new Set([
+  "문서 제목을 입력해 주세요.",
+  "문서 제목이 너무 깁니다.",
+  "문서 제목에 사용할 수 없는 문자가 있습니다.",
+  "이미 존재하는 문서입니다.",
+]);
+
+export function Editor({
+  initialTitle,
+  originalTitle,
+  initialContent,
+  exists,
+  updatedAt,
+}: EditorProps) {
   const router = useRouter();
+  const [title, setTitle] = useState(initialTitle);
   const [content, setContent] = useState(initialContent);
   const [pending, setPending] = useState<"save" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
 
   useLayoutEffect(() => {
     return () => {
@@ -26,29 +43,47 @@ export function Editor({ title, initialContent, exists, updatedAt }: EditorProps
     };
   }, []);
 
+  const trimmedTitle = title.normalize("NFC").trim();
+  const liveIssue = trimmedTitle ? titleIssue(title) : null;
+  const shownTitleError =
+    titleError ?? liveIssue ?? (attempted && !trimmedTitle ? "문서 제목을 입력해 주세요." : null);
+  const saveDisabled = pending !== null || !trimmedTitle || liveIssue !== null;
+
   const save = useCallback(async () => {
+    const nextTitle = title.normalize("NFC").trim();
+    const issue = titleIssue(title);
+    if (issue) {
+      setAttempted(true);
+      setTitleError(issue);
+      setError(null);
+      return;
+    }
     setPending("save");
     setError(null);
+    setTitleError(null);
+    const creating = originalTitle === null;
     try {
-      const response = await fetch(apiDocPath(title), {
-        method: "PUT",
+      const response = await fetch(creating ? "/api/docs" : apiDocPath(originalTitle), {
+        method: creating ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify(creating ? { title: nextTitle, content } : { content, nextTitle }),
       });
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      const data = (await response.json().catch(() => null)) as { error?: string; title?: string } | null;
       if (!response.ok) {
-        setError(data?.error ?? "저장에 실패했습니다.");
+        const message = data?.error ?? "저장에 실패했습니다.";
+        if (TITLE_FIELD_ERRORS.has(message)) setTitleError(message);
+        else setError(message);
         setPending(null);
         return;
       }
       flushSync(() => setPending(null));
-      router.push(wikiPath(title));
+      router.push(wikiPath(data?.title || nextTitle));
       router.refresh();
     } catch {
       setError("저장에 실패했습니다.");
       setPending(null);
     }
-  }, [content, router, title]);
+  }, [content, originalTitle, router, title]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -62,11 +97,12 @@ export function Editor({ title, initialContent, exists, updatedAt }: EditorProps
   }, [save]);
 
   async function remove() {
-    if (!window.confirm(`"${title}" 문서를 삭제할까요?`)) return;
+    if (!originalTitle) return;
+    if (!window.confirm(`"${originalTitle}" 문서를 삭제할까요?`)) return;
     setPending("delete");
     setError(null);
     try {
-      const response = await fetch(apiDocPath(title), { method: "DELETE" });
+      const response = await fetch(apiDocPath(originalTitle), { method: "DELETE" });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
         setError(data?.error ?? "삭제에 실패했습니다.");
@@ -82,14 +118,43 @@ export function Editor({ title, initialContent, exists, updatedAt }: EditorProps
     }
   }
 
+  const cancelHref = originalTitle
+    ? wikiPath(originalTitle)
+    : initialTitle.trim()
+      ? wikiPath(initialTitle)
+      : wikiPath(FRONT_PAGE);
+
   return (
     <section className="rounded-lg border border-line bg-surface px-5 py-6 sm:px-8">
       <div className="border-b-2 border-accent pb-3">
         <p className="text-sm font-medium text-accent">{exists ? "문서 편집" : "새 문서 작성"}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 text-sm text-muted">
-          content/{title}.md
-          {updatedAt ? ` · 최근 수정 ${formatSeoul(updatedAt)}` : ""}
+        <label htmlFor="wiki-title" className="mt-3 block text-sm font-medium">
+          문서 제목
+        </label>
+        <input
+          id="wiki-title"
+          value={title}
+          placeholder="문서 제목"
+          autoFocus={initialTitle.length === 0}
+          autoComplete="off"
+          aria-invalid={shownTitleError ? true : undefined}
+          aria-describedby={shownTitleError ? "wiki-title-error" : undefined}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            setTitleError(null);
+          }}
+          className="mt-2 h-11 w-full rounded-md border border-line bg-canvas px-3 text-lg font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30"
+        />
+        {shownTitleError ? (
+          <p id="wiki-title-error" role="alert" className="mt-2 text-sm text-danger">
+            {shownTitleError}
+          </p>
+        ) : null}
+        <p className="mt-2 text-sm text-muted">
+          content/{trimmedTitle || "…"}.md
+          {originalTitle && trimmedTitle === originalTitle && updatedAt
+            ? ` · 최근 수정 ${formatSeoul(updatedAt)}`
+            : ""}
         </p>
       </div>
 
@@ -115,18 +180,18 @@ export function Editor({ title, initialContent, exists, updatedAt }: EditorProps
         <button
           type="button"
           onClick={() => void save()}
-          disabled={pending !== null}
+          disabled={saveDisabled}
           className="inline-flex h-10 items-center rounded-md bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-60"
         >
           {pending === "save" ? "저장 중…" : "저장"}
         </button>
         <Link
-          href={wikiPath(title)}
+          href={cancelHref}
           className="inline-flex h-10 items-center rounded-md border border-line px-4 text-sm font-medium hover:border-accent"
         >
           취소
         </Link>
-        {exists ? (
+        {exists && originalTitle ? (
           <button
             type="button"
             onClick={() => void remove()}
@@ -136,7 +201,6 @@ export function Editor({ title, initialContent, exists, updatedAt }: EditorProps
             {pending === "delete" ? "삭제 중…" : "삭제"}
           </button>
         ) : null}
-        <span className="ml-auto text-xs text-muted">Ctrl+S 또는 ⌘S로 저장</span>
       </div>
     </section>
   );

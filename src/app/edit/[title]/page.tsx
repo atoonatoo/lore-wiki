@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ArticleSkeleton } from "@/components/article-skeleton";
 import { Editor } from "@/components/editor";
-import { normalizeTitle } from "@/lib/title";
+import { normalizeTitle, readRouteTitle } from "@/lib/title";
 import { WikiError, assertSafeTitle, readDocument } from "@/lib/wiki";
 
 type EditPageProps = {
@@ -24,7 +24,8 @@ export default function EditDocumentPage({ params }: EditPageProps) {
 }
 
 async function EditorFromParams({ params }: EditPageProps) {
-  const { title: rawTitle } = await params;
+  const { title: encodedTitle } = await params;
+  const rawTitle = readRouteTitle(encodedTitle);
   let title: string;
   try {
     title = assertSafeTitle(rawTitle);
@@ -41,8 +42,9 @@ async function EditorFromParams({ params }: EditPageProps) {
   const document = await readDocument(title);
   return (
     <Editor
-      key={title}
-      title={title}
+      key={document?.title ?? title}
+      initialTitle={document?.title ?? title}
+      originalTitle={document?.title ?? null}
       initialContent={document?.content ?? ""}
       exists={document !== null}
       updatedAt={document?.updatedAt ?? null}

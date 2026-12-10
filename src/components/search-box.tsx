@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { WikiMeta } from "@/lib/title";
-import { wikiPath } from "@/lib/title";
+import { editPath, wikiPath } from "@/lib/title";
 
 export function SearchBox() {
   const router = useRouter();
@@ -59,6 +59,14 @@ export function SearchBox() {
     setOpen(false);
     setQuery("");
     router.push(wikiPath(next));
+  }
+
+  function create(title: string) {
+    const next = title.trim();
+    if (!next) return;
+    setOpen(false);
+    setQuery("");
+    router.push(editPath(next));
   }
 
   const trimmed = query.trim();
@@ -120,7 +128,17 @@ export function SearchBox() {
             </li>
           ))}
           {results.length === 0 && !loading ? (
-            <li className="px-3 py-2 text-sm text-muted">해당하는 문서가 없습니다. Enter로 이동합니다.</li>
+            <li className="px-3 py-2 text-sm text-muted">
+              해당하는 문서가 없습니다. Enter로 이동합니다.{" "}
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => create(trimmed)}
+                className="font-medium text-link hover:underline"
+              >
+                문서 만들기
+              </button>
+            </li>
           ) : null}
         </ul>
       ) : null}
